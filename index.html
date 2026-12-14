@@ -1,0 +1,264 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Sistema de cadastro e adoção de animais.">
+  <title>AmigoPet | Adoção de animais</title>
+
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/script.js" defer></script>
+</head>
+
+<body>
+
+  <header class="topbar">
+    <div class="container topbar-content">
+      <a class="brand" href="#" aria-label="AmigoPet - início">
+        <span class="brand-icon">🐾</span>
+        <span>AmigoPet</span>
+      </a>
+
+      <span class="topbar-caption">
+        Sistema de adoção de animais
+      </span>
+    </div>
+  </header>
+
+  <main class="container main-content">
+
+    <section class="hero">
+      <div>
+        <p class="eyebrow">UM NOVO AMIGO ESTÁ ESPERANDO</p>
+
+        <h1>Encontre seu novo melhor amigo.</h1>
+
+        <p class="hero-description">
+          Cadastre, consulte e gerencie os animais disponíveis para adoção.
+        </p>
+      </div>
+
+      <div class="hero-paw">🐶</div>
+    </section>
+
+    <section class="stats">
+
+      <article class="stat-card">
+        <span class="stat-icon">🐾</span>
+
+        <div>
+          <strong id="total-animals">—</strong>
+          <span>Animais cadastrados</span>
+        </div>
+      </article>
+
+      <article class="stat-card">
+        <span class="stat-icon">💜</span>
+
+        <div>
+          <strong id="available-animals">—</strong>
+          <span>Disponíveis</span>
+        </div>
+      </article>
+
+    </section>
+
+    <section class="content-grid">
+
+      <!-- FORMULÁRIO DE CADASTRO -->
+
+      <section class="panel form-panel">
+
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">CADASTRO</p>
+            <h2 id="form-title">Adicionar animal</h2>
+          </div>
+
+          <span class="heading-icon">✚</span>
+        </div>
+
+        <form id="animal-form">
+
+          <div class="field">
+            <label for="nome">Nome</label>
+
+            <input
+              id="nome"
+              name="nome"
+              type="text"
+              maxlength="80"
+              placeholder="Ex.: Luna"
+              required
+            >
+          </div>
+
+          <div class="field">
+            <label for="especie">Espécie</label>
+
+            <input
+              id="especie"
+              name="especie"
+              type="text"
+              maxlength="50"
+              placeholder="Ex.: Cachorro"
+              required
+            >
+          </div>
+
+          <div class="field">
+            <label for="raca">Raça</label>
+
+            <input
+              id="raca"
+              name="raca"
+              type="text"
+              maxlength="80"
+              placeholder="Ex.: Vira-lata"
+              required
+            >
+          </div>
+
+          <div class="field-row">
+
+            <div class="field">
+              <label for="idade">Idade (anos)</label>
+
+              <input
+                id="idade"
+                name="idade"
+                type="number"
+                min="0"
+                max="100"
+                step="1"
+                placeholder="Ex.: 2"
+                required
+              >
+            </div>
+
+            <div class="field">
+              <label for="porte">Porte</label>
+
+              <select id="porte" name="porte" required>
+                <option value="">Selecione</option>
+                <option value="Pequeno">Pequeno</option>
+                <option value="Médio">Médio</option>
+                <option value="Grande">Grande</option>
+              </select>
+            </div>
+
+          </div>
+
+          <div class="form-actions">
+
+            <button
+              class="button button-primary"
+              id="submit-button"
+              type="submit"
+            >
+              Cadastrar animal
+            </button>
+
+            <button
+              class="button button-light hidden"
+              id="cancel-edit"
+              type="button"
+            >
+              Cancelar edição
+            </button>
+
+          </div>
+
+          <p class="form-note">
+            O status inicial será definido pela API como “Disponível”.
+          </p>
+
+        </form>
+      </section>
+
+      <!-- LISTAGEM DOS ANIMAIS -->
+
+      <section class="panel animals-panel">
+
+        <div class="section-heading animals-heading">
+
+          <div>
+            <p class="eyebrow">NOSSO ABRIGO</p>
+            <h2 id="animals-title">Animais cadastrados</h2>
+          </div>
+
+          <button
+            class="button button-outline"
+            id="refresh-button"
+            type="button"
+          >
+            ↻ Atualizar
+          </button>
+
+        </div>
+
+        <div
+          id="message"
+          class="message hidden"
+          role="status"
+          aria-live="polite"
+        ></div>
+
+        <div id="loading" class="loading hidden">
+          Carregando animais...
+        </div>
+
+        <div id="animal-list" class="animal-list">
+
+          <div class="empty-state">
+            Carregando a lista de animais...
+          </div>
+
+        </div>
+
+      </section>
+
+    </section>
+
+    <p class="api-caption">
+      Conectado à API FastAPI:
+      <code id="api-address">http://127.0.0.1:8000</code>
+    </p>
+
+  </main>
+
+  <!-- JANELA DE DETALHES -->
+
+  <dialog id="details-dialog" class="details-dialog">
+
+    <div class="dialog-header">
+
+      <div>
+        <p class="eyebrow">CONHEÇA MELHOR</p>
+        <h2>Detalhes do animal</h2>
+      </div>
+
+      <button
+        class="icon-button"
+        id="close-dialog"
+        type="button"
+        aria-label="Fechar"
+      >
+        ✕
+      </button>
+
+    </div>
+
+    <div id="animal-details" class="animal-details"></div>
+
+  </dialog>
+
+  <footer class="footer">
+    <div class="container">
+      Feito com carinho por quem acredita que todo animal merece um lar. 🐾
+    </div>
+  </footer>
+
+</body>
+</html>
