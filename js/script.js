@@ -1,99 +1,64 @@
 
-// ENDEREÇO DA API
-
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = window.location.protocol === "file:"
+  ? "http://127.0.0.1:8000"
+  : window.location.origin;
 
 const form = document.querySelector("#animal-form");
-const animalList = document.querySelector("#animal-list");
-const messageBox = document.querySelector("#message");
-const loading = document.querySelector("#loading");
-const formTitle = document.querySelector("#form-title");
+const list = document.querySelector("#animal-list");
+const message = document.querySelector("#message");
 const submitButton = document.querySelector("#submit-button");
-const cancelEditButton = document.querySelector("#cancel-edit");
-const detailsDialog = document.querySelector("#details-dialog");
-const detailsContainer = document.querySelector("#animal-details");
+const cancelButton = document.querySelector("#cancel-edit");
+const dialog = document.querySelector("#details-dialog");
+const details = document.querySelector("#animal-details");
 
 let editingId = null;
 
 document.querySelector("#api-address").textContent = API_URL;
 
+// MOSTRAR MENSAGENS
 
-// MENSAGENS DE SUCESSO E ERRO
+function notify(text, type = "success") {
+  message.textContent = text;
+  message.className = `message ${type}`;
+  message.classList.remove("hidden");
 
-function showMessage(message, type = "success") {
+  clearTimeout(notify.timer);
 
-  messageBox.textContent = message;
-  messageBox.className = `message ${type}`;
-  messageBox.classList.remove("hidden");
-
-  window.clearTimeout(showMessage.timeout);
-
-  showMessage.timeout = window.setTimeout(() => {
-    messageBox.classList.add("hidden");
+  notify.timer = setTimeout(() => {
+    message.classList.add("hidden");
   }, 5000);
-
 }
 
+// COMUNICAÇÃO COM A API
 
-// CARREGAMENTO
-
-function setLoading(isLoading) {
-
-  loading.classList.toggle("hidden", !isLoading);
-
-}
-
-
-// FUNÇÃO DE COMUNICAÇÃO COM A API
-
-async function apiRequest(path, options = {}) {
-
+async function request(path, options = {}) {
   let response;
 
   try {
-
     response = await fetch(`${API_URL}${path}`, {
-
       ...options,
-
       headers: {
-
-        ...(options.body ? {
-          "Content-Type": "application/json"
-        } : {}),
-
+        ...(options.body
+          ? { "Content-Type": "application/json" }
+          : {}),
         ...options.headers
-
       }
-
     });
-
-  } catch (error) {
-
+  } catch {
     throw new Error(
-      "Não foi possível conectar à API. Verifique se o servidor FastAPI está ligado e se o endereço está correto."
+      "Não foi possível conectar à API. Confira se o FastAPI está em execução e se o CORS está configurado."
     );
-
   }
 
   if (!response.ok) {
-
-    let detail = `Erro HTTP ${response.status}`;
+    let error = `Erro HTTP ${response.status}`;
 
     try {
+      const data = await response.json();
+      error = data.detail || data.mensagem || error;
+    } catch {}
 
-      const errorData = await response.json();
-
-      detail = errorData.detail || errorData.mensagem || detail;
-
-    } catch (_) {
-
-      // Resposta de erro sem JSON.
-
-    }
-
-    throw new Error(detail);
-
+    throw new Error(error);
   }
 
   if (response.status === 204) return null;
@@ -101,269 +66,192 @@ async function apiRequest(path, options = {}) {
   const text = await response.text();
 
   return text ? JSON.parse(text) : null;
-
 }
 
+// IDENTIFICAR ANIMAL
 
-// IDENTIFICADOR DO ANIMAL
+const animalId = a => a.id ?? a.animal_id;
 
-function getAnimalId(animal) {
+// EMOJI CONFORME ESPÉCIE
 
-  return animal.id ?? animal.animal_id;
+function emoji(species = "") {
+  const s = species.toLowerCase();
 
-}
-
-
-// EMOJI DE ACORDO COM A ESPÉCIE
-
-function animalEmoji(especie) {
-
-  const value = String(especie || "").toLowerCase();
-
-  if (value.includes("gato")) return "🐱";
-
-  if (value.includes("coelho")) return "🐰";
+  if (s.includes("gato")) return "🐱";
+  if (s.includes("coelho")) return "🐰";
 
   if (
-    value.includes("ave") ||
-    value.includes("pássaro") ||
-    value.includes("passaro")
-  ) {
-    return "🐦";
-  }
+    s.includes("ave") ||
+    s.includes("pássaro") ||
+    s.includes("passaro")
+  ) return "🐦";
 
   return "🐶";
-
 }
 
+// CRIAR CARD DO ANIMAL
 
-// CRIAÇÃO DOS CARDS
-
-function createAnimalCard(animal) {
-
-  const id = getAnimalId(animal);
-
-  const status = animal.status || "Disponível";
-
-  const statusClass = status.toLowerCase().includes("dispon")
-    ? ""
-    : "other";
+function makeCard(a) {
+  const id = animalId(a);
 
   const card = document.createElement("article");
-
   card.className = "animal-card";
 
   const top = document.createElement("div");
-
   top.className = "animal-card-top";
 
   const avatar = document.createElement("span");
-
   avatar.className = "animal-avatar";
+  avatar.textContent = emoji(a.especie);
 
-  avatar.textContent = animalEmoji(animal.especie);
+  const status = document.createElement("span");
 
-  const statusBadge = document.createElement("span");
+  status.className =
+    `status ${
+      String(a.status || "Disponível")
+        .toLowerCase()
+        .includes("dispon")
+        ? ""
+        : "other"
+    }`;
 
-  statusBadge.className = `status ${statusClass}`;
+  status.textContent = a.status || "Disponível";
 
-  statusBadge.textContent = status;
-
-  top.append(avatar, statusBadge);
+  top.append(avatar, status);
 
   const name = document.createElement("h3");
-
-  name.textContent = animal.nome || "Animal sem nome";
+  name.textContent = a.nome || "Animal sem nome";
 
   const subtitle = document.createElement("p");
-
   subtitle.className = "animal-subtitle";
 
   subtitle.textContent =
-    `${animal.especie || "Espécie não informada"} • ${animal.raca || "Raça não informada"}`;
+    `${a.especie || "Espécie"} • ${a.raca || "Raça não informada"}`;
 
   const meta = document.createElement("div");
-
   meta.className = "animal-meta";
 
   [
-    `${animal.id !== undefined ? `ID: ${id}` : "ID não informado"}`,
-    `${animal.idade ?? "—"} ano(s)`,
-    `Porte ${animal.porte || "—"}`
-  ].forEach(value => {
-
-    const item = document.createElement("span");
-
-    item.textContent = value;
-
-    meta.append(item);
-
+    `${a.idade ?? "—"} ano(s)`,
+    `Porte ${a.porte || "—"}`
+  ].forEach(t => {
+    const span = document.createElement("span");
+    span.textContent = t;
+    meta.append(span);
   });
 
   const actions = document.createElement("div");
-
   actions.className = "card-actions";
 
-  // BOTÃO DETALHES
+  [
+    ["Ver detalhes", () => showDetails(id), ""],
+    ["Editar", () => editAnimal(id), ""],
+    ["Excluir", () => removeAnimal(id, a.nome), "delete"]
+  ].forEach(([label, fn, cls]) => {
+    const button = document.createElement("button");
 
-  const detailButton = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
 
-  detailButton.type = "button";
+    if (cls) button.className = cls;
 
-  detailButton.textContent = "Ver detalhes";
+    button.addEventListener("click", fn);
 
-  detailButton.addEventListener("click", () => showDetails(id));
-
-  // BOTÃO EDITAR
-
-  const editButton = document.createElement("button");
-
-  editButton.type = "button";
-
-  editButton.textContent = "Editar";
-
-  editButton.addEventListener("click", () => startEdit(id));
-
-  // BOTÃO EXCLUIR
-
-  const deleteButton = document.createElement("button");
-
-  deleteButton.type = "button";
-
-  deleteButton.className = "delete";
-
-  deleteButton.textContent = "Excluir";
-
-  deleteButton.addEventListener("click", () => deleteAnimal(id, animal.nome));
-
-  actions.append(detailButton, editButton, deleteButton);
+    actions.append(button);
+  });
 
   card.append(top, name, subtitle, meta, actions);
 
   return card;
-
 }
 
-
-// LISTAR ANIMAIS - GET
+// CARREGAR ANIMAIS
 
 async function loadAnimals() {
-
-  setLoading(true);
-
-  animalList.replaceChildren();
+  list.replaceChildren();
 
   try {
+    const result = await request("/animais");
 
-    const data = await apiRequest("/animais");
-
-    const animals = Array.isArray(data)
-      ? data
-      : (data?.animais || []);
+    const animals = Array.isArray(result)
+      ? result
+      : (result?.animais || []);
 
     document.querySelector("#total-animals").textContent =
       animals.length;
 
     document.querySelector("#available-animals").textContent =
-      animals.filter(animal =>
-        String(animal.status || "Disponível")
+      animals.filter(a =>
+        String(a.status || "Disponível")
           .toLowerCase()
           .includes("dispon")
       ).length;
 
-    if (animals.length === 0) {
-
+    if (!animals.length) {
       const empty = document.createElement("div");
 
       empty.className = "empty-state";
 
       empty.textContent =
-        "Ainda não há animais cadastrados. Use o formulário para adicionar o primeiro!";
+        "Ainda não há animais cadastrados. Adicione o primeiro pelo formulário!";
 
-      animalList.append(empty);
+      list.append(empty);
 
       return;
-
     }
 
-    animals.forEach(animal => {
-
-      animalList.append(createAnimalCard(animal));
-
-    });
+    animals.forEach(a => list.append(makeCard(a)));
 
   } catch (error) {
-
     document.querySelector("#total-animals").textContent = "—";
-
     document.querySelector("#available-animals").textContent = "—";
 
     const empty = document.createElement("div");
 
     empty.className = "empty-state";
-
     empty.textContent = error.message;
 
-    animalList.append(empty);
-
-  } finally {
-
-    setLoading(false);
-
+    list.append(empty);
   }
-
 }
-
 
 // LIMPAR FORMULÁRIO
 
 function resetForm() {
-
   form.reset();
 
   editingId = null;
 
-  formTitle.textContent = "Adicionar animal";
+  document.querySelector("#form-title").textContent =
+    "Adicionar animal";
 
-  submitButton.textContent = "Cadastrar animal";
+  submitButton.textContent = "🐾 Cadastrar animal";
 
-  cancelEditButton.classList.add("hidden");
-
+  cancelButton.classList.add("hidden");
 }
-
 
 // CAPTURAR DADOS DO FORMULÁRIO
 
-function readFormData() {
-
-  const formData = new FormData(form);
+function formData() {
+  const data = new FormData(form);
 
   return {
-
-    nome: String(formData.get("nome")).trim(),
-
-    especie: String(formData.get("especie")).trim(),
-
-    raca: String(formData.get("raca")).trim(),
-
-    idade: Number(formData.get("idade")),
-
-    porte: String(formData.get("porte"))
-
+    nome: String(data.get("nome")).trim(),
+    especie: String(data.get("especie")).trim(),
+    raca: String(data.get("raca")).trim(),
+    idade: Number(data.get("idade")),
+    porte: String(data.get("porte"))
   };
-
 }
 
-
-// CADASTRAR E ALTERAR ANIMAL
+// CADASTRAR E ATUALIZAR ANIMAL
 
 form.addEventListener("submit", async event => {
-
   event.preventDefault();
 
   if (!form.reportValidity()) return;
 
-  const animal = readFormData();
+  const animal = formData();
 
   if (
     !animal.nome ||
@@ -373,53 +261,31 @@ form.addEventListener("submit", async event => {
     !Number.isInteger(animal.idade) ||
     animal.idade < 0
   ) {
-
-    showMessage(
-      "Preencha todos os campos corretamente.",
-      "error"
-    );
-
+    notify("Preencha todos os campos corretamente.", "error");
     return;
-
   }
 
   submitButton.disabled = true;
 
   try {
-
     if (editingId === null) {
-
-      // POST - CADASTRAR
-
-      await apiRequest("/animais", {
-
+      await request("/animais", {
         method: "POST",
-
         body: JSON.stringify(animal)
-
       });
 
-      showMessage("Animal cadastrado com sucesso!");
+      notify("Animal cadastrado com sucesso!");
 
     } else {
-
-      // PUT - ALTERAR
-
-      await apiRequest(
+      await request(
         `/animais/${encodeURIComponent(editingId)}`,
         {
-
           method: "PUT",
-
           body: JSON.stringify(animal)
-
         }
       );
 
-      showMessage(
-        "Dados do animal atualizados com sucesso!"
-      );
-
+      notify("Animal atualizado com sucesso!");
     }
 
     resetForm();
@@ -427,46 +293,35 @@ form.addEventListener("submit", async event => {
     await loadAnimals();
 
   } catch (error) {
-
-    showMessage(error.message, "error");
+    notify(error.message, "error");
 
   } finally {
-
     submitButton.disabled = false;
-
   }
-
 });
-
 
 // EDITAR ANIMAL
 
-async function startEdit(id) {
-
+async function editAnimal(id) {
   try {
-
-    const animal = await apiRequest(
+    const a = await request(
       `/animais/${encodeURIComponent(id)}`
     );
 
     editingId = id;
 
-    form.elements.nome.value = animal.nome ?? "";
+    form.elements.nome.value = a.nome ?? "";
+    form.elements.especie.value = a.especie ?? "";
+    form.elements.raca.value = a.raca ?? "";
+    form.elements.idade.value = a.idade ?? "";
+    form.elements.porte.value = a.porte ?? "";
 
-    form.elements.especie.value = animal.especie ?? "";
-
-    form.elements.raca.value = animal.raca ?? "";
-
-    form.elements.idade.value = animal.idade ?? "";
-
-    form.elements.porte.value = animal.porte ?? "";
-
-    formTitle.textContent =
-      `Editar ${animal.nome || "animal"}`;
+    document.querySelector("#form-title").textContent =
+      `Editar ${a.nome || "animal"}`;
 
     submitButton.textContent = "Salvar alterações";
 
-    cancelEditButton.classList.remove("hidden");
+    cancelButton.classList.remove("hidden");
 
     form.scrollIntoView({
       behavior: "smooth",
@@ -476,140 +331,95 @@ async function startEdit(id) {
     form.elements.nome.focus();
 
   } catch (error) {
-
-    showMessage(error.message, "error");
-
+    notify(error.message, "error");
   }
-
 }
 
-
-// CONSULTAR ANIMAL INDIVIDUAL
+// VER DETALHES
 
 async function showDetails(id) {
-
   try {
-
-    const animal = await apiRequest(
+    const a = await request(
       `/animais/${encodeURIComponent(id)}`
     );
 
-    detailsContainer.replaceChildren();
+    details.replaceChildren();
 
-    const fields = [
-
-      ["ID", getAnimalId(animal)],
-
-      ["Nome", animal.nome],
-
-      ["Espécie", animal.especie],
-
-      ["Raça", animal.raca],
-
+    [
+      ["ID", animalId(a)],
+      ["Nome", a.nome],
+      ["Espécie", a.especie],
+      ["Raça", a.raca],
       [
         "Idade",
-        animal.idade !== undefined
-          ? `${animal.idade} ano(s)`
-          : "—"
+        a.idade == null ? "—" : `${a.idade} ano(s)`
       ],
-
-      ["Porte", animal.porte],
-
-      ["Status", animal.status || "Disponível"]
-
-    ];
-
-    fields.forEach(([label, value]) => {
-
+      ["Porte", a.porte],
+      ["Status", a.status || "Disponível"]
+    ].forEach(([label, value]) => {
       const row = document.createElement("div");
-
       row.className = "detail-row";
 
       const key = document.createElement("span");
-
       key.textContent = label;
 
-      const content = document.createElement("strong");
+      const val = document.createElement("strong");
+      val.textContent = value ?? "—";
 
-      content.textContent = value ?? "—";
+      row.append(key, val);
 
-      row.append(key, content);
-
-      detailsContainer.append(row);
-
+      details.append(row);
     });
 
-    detailsDialog.showModal();
+    dialog.showModal();
 
   } catch (error) {
-
-    showMessage(error.message, "error");
-
+    notify(error.message, "error");
   }
-
 }
 
+// EXCLUIR ANIMAL
 
-// EXCLUIR ANIMAL - DELETE
-
-async function deleteAnimal(id, name) {
-
-  const confirmed = window.confirm(
-    `Tem certeza de que deseja excluir ${name || "este animal"}?`
-  );
-
-  if (!confirmed) return;
+async function removeAnimal(id, name) {
+  if (
+    !confirm(
+      `Tem certeza de que deseja excluir ${name || "este animal"}?`
+    )
+  ) return;
 
   try {
-
-    await apiRequest(
+    await request(
       `/animais/${encodeURIComponent(id)}`,
-      {
-        method: "DELETE"
-      }
+      { method: "DELETE" }
     );
 
-    if (editingId === id) {
-      resetForm();
-    }
+    if (editingId === id) resetForm();
 
-    showMessage("Animal excluído com sucesso!");
+    notify("Animal excluído com sucesso!");
 
     await loadAnimals();
 
   } catch (error) {
-
-    showMessage(error.message, "error");
-
+    notify(error.message, "error");
   }
-
 }
 
+// EVENTOS DOS BOTÕES
 
-// BOTÕES DE CONTROLE
+cancelButton.addEventListener("click", resetForm);
 
-cancelEditButton.addEventListener(
-  "click",
-  resetForm
-);
-
-document.querySelector("#refresh-button")
+document
+  .querySelector("#refresh-button")
   .addEventListener("click", loadAnimals);
 
-document.querySelector("#close-dialog")
-  .addEventListener("click", () => {
-    detailsDialog.close();
-  });
+document
+  .querySelector("#close-dialog")
+  .addEventListener("click", () => dialog.close());
 
-detailsDialog.addEventListener("click", event => {
-
-  if (event.target === detailsDialog) {
-    detailsDialog.close();
-  }
-
+dialog.addEventListener("click", event => {
+  if (event.target === dialog) dialog.close();
 });
 
-
-// CARREGAR OS ANIMAIS AO ABRIR A PÁGINA
+// INICIAR SITE
 
 loadAnimals();

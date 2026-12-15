@@ -1,89 +1,40 @@
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
 from routes.animais import router as animais_router
 from routes.adocoes import router as adocoes_router
 
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+
 app = FastAPI(
-    title="API Adoção de Animais",
+    title="API Adocao de Animais",
     version="1.0.0",
-    description="API REST para gerenciamento de animais disponíveis para adoção e registro de adoções."
+    description="API REST para gerenciamento de animais disponiveis para adocao e registro de adocoes.",
 )
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.mount("/css", StaticFiles(directory=PROJECT_DIR / "css"), name="css")
+app.mount("/js", StaticFiles(directory=PROJECT_DIR / "js"), name="js")
 
 app.include_router(animais_router)
 app.include_router(adocoes_router)
 
 
-@app.get("/", tags=["Início"], summary="Status da API")
+@app.get("/", include_in_schema=False)
+def pagina_inicial():
+    return FileResponse(PROJECT_DIR / "index.html")
+
+
+@app.get("/api", tags=["Inicio"], summary="Status da API")
 def inicio():
-    return {
-        "mensagem": "API de Adoção de Animais em execução.Sucesso."
-    }
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
-from schemas.animal_schema import AnimalCreate, AnimalResponse
-
-app = FastAPI(
-    title="API Adoção de Animais",
-    version="1.0.0",
-    description="API REST para gerenciamento de animais disponíveis para adoção."
-)
-
-animais: dict[int, AnimalResponse] = {}
-proximo_id = 1
-
-@app.post("/animais")
-def inserir_animal(animal: AnimalCreate):
-    global proximo_id
-    
-    novo_animal = AnimalResponse(
-        id=proximo_id,
-        nome=animal.nome,
-        especie=animal.especie,
-        raca=animal.raca,
-        idade=animal.idade,
-        porte=animal.porte,
-        status="Disponível"
-    )
-
-    animais[proximo_id] = novo_animal
-    proximo_id += 1
-
-    return novo_animal
-
-@app.get("/animais")
-def listar_animais():
-    return list(animais.values())
-
-@app.get("/animais/{animal_id}")
-def buscar_animal(animal_id: int):
-    animal = animais.get(animal_id)
-    return animal
-
-@app.put("/animais/{animal_id}")
-def alterar_animal(animal_id: int, dados: AnimalCreate):
-    animal = animais.get(animal_id)    
-
-    animal_atualizado = AnimalResponse(
-        id=animal_id,
-        nome=dados.nome,
-        especie=dados.especie,
-        raca=dados.raca,
-        idade=dados.idade,
-        porte=dados.porte,
-        status=animal.status
-    )
-
-    animais[animal_id] = animal_atualizado
-
-    return animal_atualizado
-
-@app.delete("/animais/{animal_id}")
-def remover_animal(animal_id: int):
-    del animais[animal_id]
-
-    return None
-
-@app.get("/")
-def inicio():
-    return {
-        "mensagem": "API de Adoção de Animais em execução."
-    }
+    return {"mensagem": "API de Adocao de Animais em execucao."}
